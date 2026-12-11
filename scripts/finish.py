@@ -1,7 +1,9 @@
 # finish.py - render RGBA -> zdjecie na bialym tle z cieniem, 8K PNG + 4K JPG (metoda OPTISOFA)
-# python3 finish.py --dir wyniki [--shadow 0.5 --ev -0.15 --contrast 0.1 --jpg 3840x2160 --sharp 0.6]
-import argparse, glob, os
+# python3 finish.py --dir wyniki  albo bez Pythona:  blender -b --python finish.py -- --dir wyniki
+# [--shadow 0.5 --ev -0.15 --contrast 0.1 --jpg 3840x2160 --sharp 0.6]
+import argparse, sys, glob, os
 import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "_lib"))  # Pillow z setup_check.py
 from PIL import Image, ImageFilter
 p = argparse.ArgumentParser()
 p.add_argument("--dir", required=True)
@@ -11,7 +13,7 @@ p.add_argument("--contrast", type=float, default=0.1, help="krzywa S na sofie")
 p.add_argument("--jpg", default="3840x2160")
 p.add_argument("--quality", type=int, default=92)
 p.add_argument("--sharp", type=float, default=0.6)
-a = p.parse_args()
+a = p.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else None)
 for f in sorted(glob.glob(os.path.join(a.dir, "*.png"))):
     if f.endswith(("_mask.png", "_final.png")): continue
     m = f[:-4] + "_mask.png"

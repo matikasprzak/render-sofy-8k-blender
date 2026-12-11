@@ -22,7 +22,7 @@ i opisuje pętlę kalibracji. Nie zgaduj „gotowych” liczb dla nowej tkaniny 
   `Specular IOR Level`, `Sheen Weight`, `Sheen Roughness`, `Sheen Tint` – w Blenderze 3.x nie zadziała).
 - **GPU.** Mac z Apple Silicon (Metal), NVIDIA (OptiX / CUDA), AMD (HIP), Intel Arc (oneAPI). Skrypt wybiera sam.
   Czas odniesienia: Mac M4, 8K, 256 próbek, bez odszumiania – **ok. 5 min na jeden widok**. Bez GPU 8K trwa godzinami.
-- **Python 3 z `numpy` i `pillow`** (do wykończenia zdjęcia): `pip install numpy pillow`.
+- **Python z `numpy` i `pillow`** do wykończenia zdjęcia – albo bez osobnego Pythona: `blender -b --python scripts/setup_check.py` doinstaluje Pillow, a `finish.py` / `measure.py` uruchamia się przez Blendera (`blender -b --python finish.py -- --dir …`).
 - **Model sofy** w `.glb` / `.gltf` (z UV na tkaninie; jeśli UV są krzywe albo ich nie ma – opcja `--boxmap`).
   Jednostki: metry. Front sofy ma patrzeć na −Y Blendera (glTF eksportowany „przodem” do +Z tak trafia
   po imporcie). Jeśli patrzy gdzie indziej – `--rotate 180` (albo 90 / −90).
@@ -463,13 +463,15 @@ for name in a.views.split(","):
 print("Gotowe:", os.path.abspath(a.out))
 ```
 
-### finish.py (zwykły Python: numpy + pillow)
+### finish.py (Python z numpy + pillow albo przez Blendera)
 
 ```python
 # finish.py - render RGBA -> zdjecie na bialym tle z cieniem, 8K PNG + 4K JPG (metoda OPTISOFA)
-# python3 finish.py --dir wyniki [--shadow 0.5 --ev -0.15 --contrast 0.1 --jpg 3840x2160 --sharp 0.6]
-import argparse, glob, os
+# python3 finish.py --dir wyniki  albo bez Pythona:  blender -b --python finish.py -- --dir wyniki
+# [--shadow 0.5 --ev -0.15 --contrast 0.1 --jpg 3840x2160 --sharp 0.6]
+import argparse, sys, glob, os
 import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "_lib"))  # Pillow z setup_check.py
 from PIL import Image, ImageFilter
 p = argparse.ArgumentParser()
 p.add_argument("--dir", required=True)
@@ -479,7 +481,7 @@ p.add_argument("--contrast", type=float, default=0.1, help="krzywa S na sofie")
 p.add_argument("--jpg", default="3840x2160")
 p.add_argument("--quality", type=int, default=92)
 p.add_argument("--sharp", type=float, default=0.6)
-a = p.parse_args()
+a = p.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else None)
 for f in sorted(glob.glob(os.path.join(a.dir, "*.png"))):
     if f.endswith(("_mask.png", "_final.png")): continue
     m = f[:-4] + "_mask.png"
@@ -514,15 +516,17 @@ for f in sorted(glob.glob(os.path.join(a.dir, "*.png"))):
 
 ```python
 # measure.py - kolor tkaniny wzgledem bieli (zdjecie probki albo render)
+# (albo: blender -b --python measure.py -- <te same argumenty>)
 # python3 measure.py zdjecie.jpg --white x,y,w,h --fabric x,y,w,h
 # render (tlo i tak biale): python3 measure.py przod_final.png --fabric x,y,w,h
-import argparse, colorsys
+import argparse, sys, os, colorsys
 import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "_lib"))  # Pillow z setup_check.py
 from PIL import Image
 p = argparse.ArgumentParser(); p.add_argument("img")
 p.add_argument("--white", help="prostokat bialej kartki / stolu: x,y,w,h")
 p.add_argument("--fabric", required=True, help="prostokat tkaniny: x,y,w,h")
-a = p.parse_args()
+a = p.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else None)
 im = np.asarray(Image.open(a.img).convert("RGB"), dtype=np.float64) / 255
 def patch(s):
     x, y, w, h = (int(v) for v in s.split(",")); return im[y:y + h, x:x + w].reshape(-1, 3)
