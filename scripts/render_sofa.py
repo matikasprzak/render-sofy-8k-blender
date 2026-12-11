@@ -44,6 +44,7 @@ p.add_argument("--rake", type=float, default=120, help="moc lampy bocznej wydoby
 p.add_argument("--rake-deg", type=float, default=35, help="wysokosc lampy bocznej nad horyzontem")
 p.add_argument("--rake2", type=float, default=0, help="druga lampa boczna z prawej [W] (ciemne tkaniny)")
 p.add_argument("--world", type=float, default=0.15)
+p.add_argument("--region", default="", help="podglad wycinka: x0,y0,x1,y1 jako ulamki kadru (0-1, y od dolu), np. 0.4,0.3,0.6,0.5")
 p.add_argument("--out", default="render")
 a = p.parse_args(argv)
 
@@ -214,6 +215,10 @@ if a.rake2 > 0: area("Rake2", (4, -3, rz), 0.4, 0.4, a.rake2)
 # --- render
 r = sc.render; r.engine = "CYCLES"; r.resolution_x, r.resolution_y = W, H; r.resolution_percentage = 100
 r.film_transparent = True
+if a.region:
+    x0, y0, x1, y1 = (float(v) for v in a.region.split(","))
+    r.use_border = True; r.use_crop_to_border = True
+    r.border_min_x, r.border_min_y, r.border_max_x, r.border_max_y = x0, y0, x1, y1
 r.image_settings.file_format = "PNG"; r.image_settings.color_mode = "RGBA"; r.image_settings.color_depth = "16"
 cy = sc.cycles; cy.samples = a.spp; cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.01
 cy.use_denoising = a.denoise; cy.max_bounces = 8
@@ -269,6 +274,7 @@ for name in a.views.split(","):
     print("Widok", name); fit(yaw, el, want)
     r.filepath = os.path.join(os.path.abspath(a.out), name + ".png")
     bpy.ops.render.render(write_still=True)
+    if a.region: continue  # wycinek do oceny splotu - bez maski
     # maska sylwetki: bez podlogi, 4 probki
     floor.hide_render = True; cy.samples = 4; cy.use_denoising = False
     r.image_settings.color_depth = "8"
